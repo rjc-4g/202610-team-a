@@ -1,4 +1,4 @@
-import { Availability } from "@prisma/client";
+import { Availability, Role } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { isAcceptingAnswers } from "@/lib/answer-rules";
 import { requireUser } from "@/lib/auth";
@@ -9,6 +9,7 @@ import {
   formatDateTime,
 } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { findUnanswered } from "@/lib/unanswered";
 import { saveAnswers } from "./actions";
 
 export default async function EventPage({
@@ -28,8 +29,8 @@ export default async function EventPage({
     include: {
       candidates: {
         orderBy: { startAt: "asc" },
-        // 自分の回答だけを取り、フォームの初期値にする
-        include: { answers: { where: { userId: user.id } } },
+        // 回答内容は全員に公開する(要件書 4.3)
+        include: { answers: { select: { userId: true, availability: true, comment: true } } },
       },
       participants: {
         include: { user: { select: { name: true } } },
@@ -42,6 +43,13 @@ export default async function EventPage({
 
   const isParticipant = event.participants.some((participant) => participant.userId === user.id);
   const accepting = isAcceptingAnswers(event.deadline, new Date());
+  const answers = event.candidates.flatMap((candidate) =>
+    candidate.answers.map((answer) => ({ ...answer, candidateId: candidate.id })),
+  );
+  const answerOf = (candidateId: number, userId: number) =>
+    answers.find((answer) => answer.candidateId === candidateId && answer.userId === userId);
+  const unanswered = findUnanswered(event.participants, answers);
+  const unansweredCount = unanswered.required.length + unanswered.optional.length;
 
   return (
     <main>
@@ -52,35 +60,64 @@ export default async function EventPage({
         <p>確定した日時: {formatDateTime(event.confirmedCandidate.startAt)}</p>
       )}
 
-      <h2>候補日時</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>開始日時</th>
-            <th>所要時間</th>
-          </tr>
-        </thead>
-        <tbody>
-          {event.candidates.map((candidate) => (
-            <tr key={candidate.id}>
-              <td>{formatDateTime(candidate.startAt)}</td>
-              <td>{candidate.durationMinutes} 分</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {user.role === Role.ADMIN && (
+        <section className="admin">
+          <h2>未回答者(管理者のみ表示)</h2>
+          <p>
+            回答済み {event.participants.length - unansweredCount} / 参加者 {event.participants.length} 人
+          </p>
+          {unansweredCount === 0 ? (
+            <p>未回答者はいません。</p>
+          ) : (
+            <ul>
+              {unanswered.required.map((participant) => (
+                <li key={participant.userId} className="required-missing">
+                  {participant.user.name}(必須)
+                </li>
+              ))}
+              {unanswered.optional.map((participant) => (
+                <li key={participant.userId}>{participant.user.name}(任意)</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
-      <h2>参加者</h2>
-      <table>
-        <tbody>
-          {event.participants.map((participant) => (
-            <tr key={participant.userId}>
-              <td>{participant.user.name}</td>
-              <td>{PARTICIPANT_KIND_LABEL[participant.kind]}</td>
+      <h2>回答状況</h2>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>参加者</th>
+              {event.candidates.map((candidate) => (
+                <th key={candidate.id}>
+                  {formatDateTime(candidate.startAt)}
+                  <br />
+                  {candidate.durationMinutes} 分
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {event.participants.map((participant) => (
+              <tr key={participant.userId}>
+                <td>
+                  {participant.user.name}({PARTICIPANT_KIND_LABEL[participant.kind]})
+                </td>
+                {event.candidates.map((candidate) => {
+                  const answer = answerOf(candidate.id, participant.userId);
+                  return (
+                    <td key={candidate.id}>
+                      {answer ? AVAILABILITY_LABEL[answer.availability] : "-"}
+                      {answer?.comment && <span className="comment"> {answer.comment}</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2>あなたの回答</h2>
       {!isParticipant ? (
@@ -100,7 +137,7 @@ export default async function EventPage({
             </thead>
             <tbody>
               {event.candidates.map((candidate) => {
-                const answer = candidate.answers[0];
+                const answer = answerOf(candidate.id, user.id);
                 return (
                   <tr key={candidate.id}>
                     <td>{formatDateTime(candidate.startAt)}</td>

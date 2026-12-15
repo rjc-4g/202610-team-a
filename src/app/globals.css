@@ -129,3 +129,28 @@ label.inline {
   gap: 2px;
   margin-right: 8px;
 }
+
+section.admin {
+  border: 1px solid #8886;
+  padding: 8px 16px;
+  margin-bottom: 16px;
+}
+
+section.admin ul {
+  margin-left: 20px;
+}
+
+/* 必須参加者の未回答を目立たせる */
+.required-missing {
+  color: #d33;
+  font-weight: bold;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.comment {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
