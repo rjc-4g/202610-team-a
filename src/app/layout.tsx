@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
 import "./globals.css";
@@ -20,6 +21,9 @@ export default async function RootLayout({
       <body>
         {user && (
           <header>
+            <Link href="/" className="home">
+              イベント一覧
+            </Link>
             <span>
               {user.name}({user.role === "ADMIN" ? "管理者" : "一般ユーザ"})
             </span>

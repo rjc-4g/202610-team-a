@@ -114,3 +114,11 @@ td {
   padding: 4px 8px;
   text-align: left;
 }
+
+header .home {
+  margin-right: auto;
+}
+
+main a {
+  text-decoration: underline;
+}
