@@ -1,0 +1,109 @@
+// 要件書 6 章のデータ定義
+generator client {
+  provider      = "prisma-client-js"
+  // ホスト(Windows など)とコンテナ(Alpine)の両方で動かす
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum EventStatus {
+  OPEN // 回答受付中
+  CONFIRMED // 確定
+}
+
+enum ParticipantKind {
+  REQUIRED
+  OPTIONAL
+}
+
+enum Availability {
+  YES // ○
+  MAYBE // △
+  NO // ×
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  loginId      String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  // 削除は無効化で行い、過去の回答を残す
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  sessions     Session[]
+  participants Participant[]
+  answers      Answer[]
+}
+
+model Session {
+  // Cookie に入れるランダムなトークン
+  id        String   @id
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Event {
+  id                   Int         @id @default(autoincrement())
+  title                String
+  deadline             DateTime
+  status               EventStatus @default(OPEN)
+  confirmedCandidateId Int?        @unique
+  createdAt            DateTime    @default(now())
+
+  confirmedCandidate Candidate?    @relation("ConfirmedCandidate", fields: [confirmedCandidateId], references: [id])
+  candidates         Candidate[]   @relation("EventCandidates")
+  participants       Participant[]
+}
+
+model Candidate {
+  id              Int      @id @default(autoincrement())
+  eventId         Int
+  startAt         DateTime
+  durationMinutes Int
+
+  event          Event    @relation("EventCandidates", fields: [eventId], references: [id], onDelete: Cascade)
+  confirmedEvent Event?   @relation("ConfirmedCandidate")
+  answers        Answer[]
+
+  @@index([eventId])
+}
+
+model Participant {
+  eventId Int
+  userId  Int
+  kind    ParticipantKind
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@id([eventId, userId])
+}
+
+model Answer {
+  candidateId  Int
+  userId       Int
+  availability Availability
+  comment      String?
+  updatedAt    DateTime     @updatedAt
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@id([candidateId, userId])
+}
