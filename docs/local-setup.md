@@ -49,7 +49,7 @@ docker compose up --build
 |---|---|---|
 | 画面表示 | ブラウザで http://localhost:3000 を開く | 未ログインのため、ログイン画面に移る |
 | DB 接続 | ブラウザで http://localhost:3000/api/health を開く | `{"status":"ok","db":"connected"}` |
-| ログイン | 下の「ユーザを登録する」のあと、登録したログイン ID とパスワードでログインする | トップ画面に移り、右上に氏名とロールが出る |
+| ログイン | 下の「ユーザを登録する」のあと、登録したログイン ID とパスワードでログインする | イベント一覧に移り、右上に氏名とロールが出る |
 
 ### ユーザを登録する
 
@@ -91,6 +91,14 @@ docker compose start db
 ```
 
 - 期待結果: HTTP 500 と `{"status":"error","db":"disconnected"}` が返り、app が落ちない
+
+### 単体テスト
+
+DB と Next.js に依存しないロジックを Vitest でテストする(`src/**/*.test.ts`)。
+
+```bat
+docker compose exec app npm test
+```
 
 ## 5. 停止・再起動・初期化
 

@@ -89,3 +89,43 @@ button {
   color: #d33;
   margin-bottom: 12px;
 }
+
+h2 {
+  font-size: 1.15rem;
+  margin: 16px 0 8px;
+}
+
+p {
+  margin-bottom: 8px;
+}
+
+main form.wide {
+  max-width: none;
+}
+
+table {
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+
+th,
+td {
+  border: 1px solid #8886;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+header .home {
+  margin-right: auto;
+}
+
+main a {
+  text-decoration: underline;
+}
+
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
