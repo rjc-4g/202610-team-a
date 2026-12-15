@@ -1,6 +1,6 @@
-import { Availability, Role } from "@prisma/client";
+import { Availability, EventStatus, Role } from "@prisma/client";
 import { notFound } from "next/navigation";
-import { isAcceptingAnswers } from "@/lib/answer-rules";
+import { canAnswer } from "@/lib/answer-rules";
 import { requireUser } from "@/lib/auth";
 import {
   AVAILABILITY_LABEL,
@@ -9,8 +9,9 @@ import {
   formatDateTime,
 } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { canSuggest, scoreCandidates, suggestCandidates } from "@/lib/suggest";
 import { findUnanswered } from "@/lib/unanswered";
-import { saveAnswers } from "./actions";
+import { confirmEvent, saveAnswers } from "./actions";
 
 export default async function EventPage({
   params,
@@ -42,7 +43,7 @@ export default async function EventPage({
   if (!event) notFound();
 
   const isParticipant = event.participants.some((participant) => participant.userId === user.id);
-  const accepting = isAcceptingAnswers(event.deadline, new Date());
+  const accepting = canAnswer(event.status, event.deadline, new Date());
   const answers = event.candidates.flatMap((candidate) =>
     candidate.answers.map((answer) => ({ ...answer, candidateId: candidate.id })),
   );
@@ -50,6 +51,10 @@ export default async function EventPage({
     answers.find((answer) => answer.candidateId === candidateId && answer.userId === userId);
   const unanswered = findUnanswered(event.participants, answers);
   const unansweredCount = unanswered.required.length + unanswered.optional.length;
+  const candidateIds = event.candidates.map((candidate) => candidate.id);
+  const scores = scoreCandidates(candidateIds, event.participants, answers);
+  const suggestion = suggestCandidates(candidateIds, event.participants, answers);
+  const suggestable = canSuggest(unansweredCount, event.deadline, new Date());
 
   return (
     <main>
@@ -79,6 +84,50 @@ export default async function EventPage({
                 <li key={participant.userId}>{participant.user.name}(任意)</li>
               ))}
             </ul>
+          )}
+
+          <h2>最適日の提案と確定(管理者のみ表示)</h2>
+          {event.status === EventStatus.CONFIRMED ? (
+            <p>このイベントは確定済みです。</p>
+          ) : !suggestable ? (
+            <p>全員の回答がそろうか、回答期限を過ぎると提案を表示します。</p>
+          ) : (
+            <form action={confirmEvent.bind(null, event.id)} className="wide">
+              {unansweredCount > 0 && (
+                <p className="error">
+                  未回答者が {unansweredCount} 人いますが、回答期限を過ぎたため提案しています。
+                </p>
+              )}
+              <p>
+                {suggestion.requiredAllAvailable
+                  ? "必須参加者全員が参加可能な日のうち、参加可能人数が最大の日を提案しています。"
+                  : "必須参加者全員が参加可能な日がないため、参加可能人数が最大の日を提案しています。"}
+                (○ = 1 人、△ = 0.5 人、× = 0 人)
+              </p>
+              <table>
+                <tbody>
+                  {event.candidates.map((candidate) => (
+                    <tr key={candidate.id}>
+                      <td>
+                        <label className="inline">
+                          <input
+                            type="radio"
+                            name="candidateId"
+                            value={candidate.id}
+                            defaultChecked={candidate.id === suggestion.candidateIds[0]}
+                            required
+                          />
+                          {formatDateTime(candidate.startAt)}
+                        </label>
+                      </td>
+                      <td>参加可能 {scores.get(candidate.id)} 人</td>
+                      <td>{suggestion.candidateIds.includes(candidate.id) && <strong>提案</strong>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button type="submit">選んだ日時で確定する</button>
+            </form>
           )}
         </section>
       )}
@@ -122,6 +171,8 @@ export default async function EventPage({
       <h2>あなたの回答</h2>
       {!isParticipant ? (
         <p>このイベントの参加者ではないため、回答できません。</p>
+      ) : event.status === EventStatus.CONFIRMED ? (
+        <p>日程が確定したため、回答・修正はできません。</p>
       ) : !accepting ? (
         <p>回答期限を過ぎたため、回答・修正はできません。</p>
       ) : (
