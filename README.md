@@ -30,7 +30,13 @@
    docker compose up --build
    ```
 
-3. ブラウザで http://localhost:3000 を開く。DB 接続は http://localhost:3000/api/health で確認できる
+3. ユーザを登録する(サンプルのログイン ID・パスワードは `data/users.sample.csv` を参照)
+
+   ```sh
+   docker compose exec app npm run import-users -- data/users.sample.csv
+   ```
+
+4. ブラウザで http://localhost:3000 を開き、ログインする。DB 接続は http://localhost:3000/api/health で確認できる
 
 停止(`docker compose down`)をはじめ、再起動・初期化、依存パッケージを変えたときの手順、動作確認の方法は [ローカル起動手順](docs/local-setup.md) を参照。
 

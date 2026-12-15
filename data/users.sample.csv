@@ -1,0 +1,4 @@
+name,loginId,password,role
+管理者 太郎,admin,sample-admin-pass,ADMIN
+一般 花子,hanako,sample-user-pass,USER
+一般 次郎,jiro,sample-user-pass,USER

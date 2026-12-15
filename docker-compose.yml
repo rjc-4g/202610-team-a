@@ -1,6 +1,9 @@
 services:
   app:
     build: .
+    # スキーマの変更に追従するため、起動のたびに Prisma Client を生成し、
+    # マイグレーションを適用してから開発サーバを起動する
+    command: sh -c "npx prisma generate && npx prisma migrate deploy && npm run dev"
     ports:
       # ホスト自身からのみ接続できるようにする(LAN に公開しない)
       - "127.0.0.1:3000:3000"

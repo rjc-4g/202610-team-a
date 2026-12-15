@@ -39,6 +39,7 @@ docker compose up --build
 - このコマンドは起動したまま画面に残る。**このウィンドウは閉じず、以降の操作は別のコマンドプロンプトで行う。**
 - 初回はビルドと依存パッケージのインストールに数分かかる。
 - `db` が healthy になってから `app` が起動する。
+- `app` は起動のたびに、DB のマイグレーション(`prisma migrate deploy`)を適用してから開発サーバを起動する。
 - ログに Next.js の `Ready` が出れば起動完了。
 - 止めるときは、このウィンドウで `Ctrl + C` を押す。
 
@@ -46,8 +47,22 @@ docker compose up --build
 
 | 確認項目 | 方法 | 期待結果 |
 |---|---|---|
-| 画面表示 | ブラウザで http://localhost:3000 を開く | Next.js の雛型画面(HTTP 200) |
+| 画面表示 | ブラウザで http://localhost:3000 を開く | 未ログインのため、ログイン画面に移る |
 | DB 接続 | ブラウザで http://localhost:3000/api/health を開く | `{"status":"ok","db":"connected"}` |
+| ログイン | 下の「ユーザを登録する」のあと、登録したログイン ID とパスワードでログインする | トップ画面に移り、右上に氏名とロールが出る |
+
+### ユーザを登録する
+
+ユーザは CSV / JSON から取り込む。別のコマンドプロンプト(リポジトリのルート)で実行する。
+
+```bat
+docker compose exec app npm run import-users -- data/users.sample.csv
+```
+
+- CSV は 1 行目をヘッダ(`name,loginId,password,role`)にする。`role` は `ADMIN` か `USER`。JSON はこの 4 項目を持つオブジェクトの配列にする(`data/users.sample.json` を参照)。
+- パスワードはハッシュ化して保存される。
+- 登録済みのログイン ID はスキップする(上書きしない)。
+- サンプルのパスワードはダミー値。実際のメンバーを登録するファイルは、Git にコミットしない。
 
 コマンドで確認する場合は、別のコマンドプロンプトを開き、「実行場所」の移動をしてから実行する。
 
