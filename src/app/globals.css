@@ -122,3 +122,10 @@ header .home {
 main a {
   text-decoration: underline;
 }
+
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
