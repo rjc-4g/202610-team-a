@@ -13,6 +13,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       # Windows / macOS のマウントでもファイル変更を検知する
       WATCHPACK_POLLING: "true"
+      # 画面で入力する日時を日本時間として扱う(タイムゾーン対応は要件外)
+      TZ: Asia/Tokyo
     volumes:
       - .:/app
       # コンテナ内の node_modules と .next をホストで上書きしない
